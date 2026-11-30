@@ -8,13 +8,13 @@ import {
 import { mascararDocumento } from './mascarar.js'
 import { SEM_CATEGORIA, gerarSlug, semearCategorias } from './categorias.js'
 import { sincronizarRemuneracoes } from './folha.js'
+import { anosParaSincronizar } from './anos.js'
 
 // Carrega o .env da raiz (DATABASE_URL), igual ao prisma.config.ts
 const env = new URL('../../../.env', import.meta.url)
 if (existsSync(env)) process.loadEnvFile(env)
 
 const prisma = criarPrisma()
-const ANO = 2026
 
 // A data da fonte tem valores absurdos: só aceitamos se o ano fizer sentido
 function lerData(texto: string | null) {
@@ -80,6 +80,7 @@ async function gravarCategorias(despesas: DespesaSenado[]) {
 
 // 3. DESPESAS: apaga o ano e insere tudo de novo, numa transação
 async function gravarDespesas(
+  ano: number,
   despesas: DespesaSenado[],
   categorias: Map<string, number>,
 ) {
@@ -99,7 +100,7 @@ async function gravarDespesas(
 
   await prisma.$transaction(
     async (tx) => {
-      await tx.despesa.deleteMany({ where: { ano: ANO } })
+      await tx.despesa.deleteMany({ where: { ano } })
       // em blocos de 1000, para não estourar o limite de parâmetros do Postgres
       for (let i = 0; i < linhas.length; i += 1000) {
         await tx.despesa.createMany({ data: linhas.slice(i, i + 1000) })
@@ -110,35 +111,45 @@ async function gravarDespesas(
   return linhas.length
 }
 
-// Execução: registra o início, faz as etapas e registra o fim (ok ou erro)
-const execucao = await prisma.sincronizacao.create({
-  data: { fonte: 'despesas', ano: ANO, status: 'executando' },
-})
+// Um ano: registra o início, faz as etapas e registra o fim (ok ou erro)
+async function sincronizarAno(ano: number) {
+  const execucao = await prisma.sincronizacao.create({
+    data: { fonte: 'despesas', ano, status: 'executando' },
+  })
 
+  try {
+    const despesas = await buscarDespesas(ano)
+    const totalSenadores = await gravarSenadores(despesas)
+    const categorias = await gravarCategorias(despesas)
+    const total = await gravarDespesas(ano, despesas, categorias)
+    const remuneracoes = await sincronizarRemuneracoes(prisma, ano)
+
+    await prisma.sincronizacao.update({
+      where: { id: execucao.id },
+      data: { status: 'ok', registros: total, finalizadaEm: new Date() },
+    })
+    console.log(
+      `${ano}: ${total} despesas, ${totalSenadores} senadores, ` +
+        `${categorias.size} categorias e ${remuneracoes} remunerações`,
+    )
+  } catch (erro) {
+    await prisma.sincronizacao.update({
+      where: { id: execucao.id },
+      data: { status: 'erro', erro: String(erro), finalizadaEm: new Date() },
+    })
+    throw erro
+  }
+}
+
+// Execução: o que vale para todos os anos roda uma vez; depois, ano por ano
 try {
-  const despesas = await buscarDespesas(ANO)
-  const totalSenadores = await gravarSenadores(despesas)
   const emExercicio = await gravarSenadoresEmExercicio()
   console.log(`${emExercicio} senadores em exercício atualizados`)
   await semearCategorias(prisma)
-  const categorias = await gravarCategorias(despesas)
-  const total = await gravarDespesas(despesas, categorias)
-  const remuneracoes = await sincronizarRemuneracoes(prisma, ANO)
-  console.log(`${remuneracoes} linhas de remuneração gravadas`)
 
-  await prisma.sincronizacao.update({
-    where: { id: execucao.id },
-    data: { status: 'ok', registros: total, finalizadaEm: new Date() },
-  })
-  console.log(
-    `${total} despesas, ${totalSenadores} senadores e ${categorias.size} categorias gravados`,
-  )
-} catch (erro) {
-  await prisma.sincronizacao.update({
-    where: { id: execucao.id },
-    data: { status: 'erro', erro: String(erro), finalizadaEm: new Date() },
-  })
-  throw erro
+  for (const ano of anosParaSincronizar(new Date())) {
+    await sincronizarAno(ano)
+  }
 } finally {
   await prisma.$disconnect()
 }
