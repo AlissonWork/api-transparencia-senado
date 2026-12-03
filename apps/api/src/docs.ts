@@ -65,6 +65,7 @@ export function registrarDocs(app: FastifyInstance) {
         { name: 'Senadores', description: 'Lista e perfil' },
         { name: 'Gastos', description: 'Cota parlamentar e salário' },
         { name: 'Sistema', description: 'Saúde da API e atualização dos dados' },
+        { name: 'Acessos', description: 'Contador de visitantes do portal' },
       ],
     },
   })

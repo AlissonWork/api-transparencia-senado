@@ -97,3 +97,14 @@ model Sincronizacao {
 
   @@map("sincronizacoes")
 }
+
+// Uma linha por visitante do portal (primeira visita de cada navegador).
+// Só a origem e a data: nada de IP ou dado pessoal.
+model Acesso {
+  id       Int      @id @default(autoincrement())
+  origem   String // linkedin, whatsapp, instagram, google, direto ou outro
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  @@index([origem])
+  @@map("acessos")
+}

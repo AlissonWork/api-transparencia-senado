@@ -1,11 +1,13 @@
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import { registrarDocs } from './docs.js'
+import { registrarCache } from './cache.js'
 import { rotasDespesas } from './routes/despesas.js'
 import { rotasSenadores } from './routes/senadores.js'
 import { rotasRemuneracao } from './routes/remuneracao.js'
 import { rotasSincronizacao } from './routes/sincronizacao.js'
 import { rotasAnos } from './routes/anos.js'
+import { rotasAcessos } from './routes/acessos.js'
 
 export function buildApp() {
   // Em teste, o Vitest define NODE_ENV=test: desliga o log de cada requisição
@@ -18,6 +20,9 @@ export function buildApp() {
   app.register(cors, {
     origin: (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(','),
   })
+
+  // Cache-Control em todas as respostas (veja o cache.ts)
+  registrarCache(app)
 
   // Documentação em /docs. Vem antes das rotas para o swagger ler o schema delas.
   registrarDocs(app)
@@ -36,6 +41,7 @@ export function buildApp() {
   app.register(rotasRemuneracao)
   app.register(rotasAnos)
   app.register(rotasSincronizacao)
+  app.register(rotasAcessos)
 
   return app
 }
