@@ -59,6 +59,7 @@ describe('Documentação (/docs)', () => {
     expect(res.statusCode).toBe(200)
     expect(doc.openapi).toMatch(/^3\./)
     expect(Object.keys(doc.paths).sort()).toEqual([
+      '/anos',
       '/health',
       '/senadores',
       '/senadores/{codigo}',
