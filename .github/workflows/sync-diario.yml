@@ -1,0 +1,28 @@
+name: Sync diário
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # todo dia às 06:00 UTC = 03:00 em Fortaleza
+  workflow_dispatch: # botão "Run workflow" para rodar na mão
+
+# Nunca dois syncs ao mesmo tempo: o segundo espera o primeiro acabar
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # se o Senado travar, não fica rodando para sempre
+
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile # o postinstall já gera o Prisma
+      - run: pnpm --filter @ts/sync sync
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DATABASE_URL }}
