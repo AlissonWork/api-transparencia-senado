@@ -51,31 +51,62 @@ export function descobrirOrigem(url: string, referrer: string): Origem {
   return 'outro'
 }
 
-const CHAVE = 'ja-visitou'
+const CHAVE = 'visita-contada'
 
-// Conta VISITANTES (1 por navegador), e não cada página aberta:
-// a marca no localStorage impede contar a mesma pessoa de novo.
+// sessionStorage: igual ao localStorage, mas some quando a aba fecha.
+// O try/catch é porque alguns navegadores bloqueiam (aba anônima, privacidade).
+function lerSessao() {
+  try {
+    return sessionStorage.getItem(CHAVE)
+  } catch {
+    return null
+  }
+}
+
+function salvarSessao(valor: string | null) {
+  try {
+    if (valor === null) sessionStorage.removeItem(CHAVE)
+    else sessionStorage.setItem(CHAVE, valor)
+  } catch {
+    // sem sessionStorage: no pior caso, um F5 conta mais uma visita
+  }
+}
+
+// Conta VISITAS: cada vez que alguém abre o portal numa aba conta 1.
+// Trocar de página ou dar F5 na MESMA aba não conta de novo, porque a marca
+// fica no sessionStorage até a aba fechar. Voltar amanhã conta outra visita.
 export function registrarVisita() {
-  if (lerPreferencia(CHAVE, '') === 'sim') return
+  if (lerSessao() === 'sim') return
 
   // Marca ANTES de enviar: se o código rodar 2 vezes seguidas,
   // a segunda já encontra a marca e não conta em dobro.
-  salvarPreferencia(CHAVE, 'sim')
+  salvarSessao('sim')
+
+  // localStorage NÃO some ao fechar a aba: lembra se este navegador já veio.
+  // É o que permite contar também os visitantes únicos (meta do plano).
+  const primeiraVisita = lerPreferencia('ja-visitou', '') !== 'sim'
+  salvarPreferencia('ja-visitou', 'sim')
 
   const origem = descobrirOrigem(window.location.href, document.referrer)
   fetch(`${API_URL}/acessos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ origem }),
+    body: JSON.stringify({ origem, primeiraVisita }),
     keepalive: true, // termina o envio mesmo se a pessoa fechar a aba
   }).catch(() => {
-    // falhou (API fora, sem internet): tenta de novo na próxima visita
-    salvarPreferencia(CHAVE, '')
+    // falhou (API fora, sem internet): tenta de novo no próximo carregamento
+    salvarSessao(null)
+    if (primeiraVisita) salvarPreferencia('ja-visitou', '')
   })
 }
 
 // GET /acessos
-export type Contagem = { total: number; porOrigem: Record<Origem, number> }
+export type Contagem = {
+  total: number // desde o início
+  mes: number // no mês atual
+  visitantesUnicos: number // navegadores diferentes
+  porOrigem: Record<Origem, number>
+}
 
 export async function buscarContagem(): Promise<Contagem> {
   const res = await fetch(`${API_URL}/acessos`)
