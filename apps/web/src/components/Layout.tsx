@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet } from 'react-router'
 import { NOME_PORTAL, SUBTITULO_PORTAL } from '../config'
 import { lerPreferencia, salvarPreferencia } from '../preferencias'
 import { buscarAtualizacao } from '../api'
-import { buscarContagem } from '../acessos'
+import { buscarContagem, type Contagem } from '../acessos'
 import { formatarDiaMes } from '../formatar'
 
 // Tamanhos de letra permitidos pelos botões A- e A+ (em % do padrão do navegador)
@@ -147,7 +147,7 @@ function Menu() {
 
 function Rodape() {
   const [atualizadoEm, setAtualizadoEm] = useState<string | null>(null)
-  const [visitantes, setVisitantes] = useState<number | null>(null)
+  const [visitas, setVisitas] = useState<Contagem | null>(null)
 
   useEffect(() => {
     buscarAtualizacao()
@@ -155,7 +155,7 @@ function Rodape() {
       .catch(() => {}) // se a API falhar, o rodapé só fica sem a data
 
     buscarContagem()
-      .then((dados) => setVisitantes(dados.total))
+      .then(setVisitas)
       .catch(() => {}) // idem: sem a API, o rodapé só fica sem o contador
   }, [])
 
@@ -182,12 +182,16 @@ function Rodape() {
               </strong>
             </li>
           )}
-          {visitantes !== null && (
+          {visitas && (
             <li className="whitespace-nowrap">
               <strong className="text-white">
-                {visitantes.toLocaleString('pt-BR')}
+                {visitas.mes.toLocaleString('pt-BR')}
               </strong>{' '}
-              {visitantes === 1 ? 'visitante' : 'visitantes'}
+              {visitas.mes === 1 ? 'visita' : 'visitas'} este mês ·{' '}
+              <strong className="text-white">
+                {visitas.total.toLocaleString('pt-BR')}
+              </strong>{' '}
+              no total
             </li>
           )}
           <li className="whitespace-nowrap">
