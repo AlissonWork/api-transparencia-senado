@@ -423,6 +423,47 @@ LinkedIn.
 
 ---
 
+### Semana de 04/12
+
+**Quem trabalhou e quanto:** Alisson — __h (__h em 30/11; __h em 03/12)
+
+**O que foi feito:**
+
+- 30/11: teste no GitHub Actions mostrou que os servidores do GitHub alcançam a API do Senado (a
+  nuvem usada no desenvolvimento recebia 403). Com isso o sync diário pôde sair do PC.
+- 30/11: o sync passou a escolher os anos pela data (o ano atual e, em janeiro, também o anterior,
+  por causa dos reembolsos atrasados), com 8 testes, no lugar do ano 2026 fixo no código.
+- 03/12: rota `GET /anos` e o portal passaram a mostrar o ano mais recente com dados. Sync diário
+  automático pelo GitHub Actions às 03:00 de Fortaleza; a primeira execução gravou 17.654
+  despesas, 91 senadores e 1.070 linhas de salário no banco de produção.
+- 03/12: cache HTTP nas respostas da API (a CDN da Vercel guarda por 1 hora, já que os dados mudam
+  uma vez por dia) e contador de acessos no portal (`GET /acessos`: visitas no total, no mês e
+  visitantes únicos, por origem, sem guardar IP). No celular, a barra de acessibilidade some
+  (PR #51 e seguinte).
+- 03/12: roteiro da socialização e autoavaliação preenchidos.
+
+**Aprendizado:** como o cabeçalho `Cache-Control` divide o trabalho entre o navegador (`max-age`)
+e a CDN (`s-maxage`), por que uma resposta de erro não pode ir para o cache, e que `Vary: Origin`
+evita que a CDN entregue a um site a resposta feita para outro. Também a diferença entre
+`localStorage` (lembra o navegador, serve para visitantes únicos) e `sessionStorage` (some ao fechar
+a aba, serve para contar visitas).
+
+**Obstáculo:** a primeira versão do contador contava só 1 vez por navegador, e o número parecia
+parado; foi trocada para contar visitas e visitantes únicos. A migração do banco de produção falhou
+duas vezes por erro de comando no terminal (variável em linha separada), resolvido no mesmo dia.
+
+**Contato com o público:** divulgação do link do portal no LinkedIn, com `?origem=linkedin` para
+contar quem veio de lá. Resultado: __ visitas e __ visitantes únicos até __/12 (a preencher com
+`GET /acessos`).
+
+**Evidência coletada:** print de `https://api-transparencia-senado.vercel.app/acessos`, a salvar em
+`disciplina/evidencias/2026-12-04-acessos.png`, e uma linha de contagem no `evidencias.csv`.
+
+**Próxima semana:** encerramento em 11/12 (devolutiva das notas). O portal e o sync diário
+continuam no ar depois da disciplina.
+
+---
+
 ## O que conta como evidência
 
 | Serve                                     | Não serve                                       |
