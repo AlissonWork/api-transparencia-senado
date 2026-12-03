@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from 'react-router'
 import { NOME_PORTAL, SUBTITULO_PORTAL } from '../config'
 import { lerPreferencia, salvarPreferencia } from '../preferencias'
 import { buscarAtualizacao } from '../api'
+import { buscarContagem } from '../acessos'
 import { formatarDiaMes } from '../formatar'
 
 // Tamanhos de letra permitidos pelos botões A- e A+ (em % do padrão do navegador)
@@ -44,13 +45,15 @@ function BarraAcessibilidade() {
   const botao =
     'border border-linha bg-white px-2 py-0.5 font-bold text-pri hover:bg-pri-clara disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white'
 
+  // hidden sm:block: no celular a barra some (o A-/A+ já não aparecia lá,
+  // e o "Ir para o conteúdo" serve a quem navega pelo TECLADO, no computador)
   return (
-    <div className="border-b border-linha bg-faixa text-sm">
+    <div className="hidden border-b border-linha bg-faixa text-sm sm:block">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-1">
         <a href="#conteudo" className={botao}>
           Ir para o conteúdo
         </a>
-        <div className="hidden items-center gap-1 sm:flex">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             className={botao}
@@ -144,11 +147,16 @@ function Menu() {
 
 function Rodape() {
   const [atualizadoEm, setAtualizadoEm] = useState<string | null>(null)
+  const [visitantes, setVisitantes] = useState<number | null>(null)
 
   useEffect(() => {
     buscarAtualizacao()
       .then((dados) => setAtualizadoEm(dados?.atualizadoEm ?? null))
       .catch(() => {}) // se a API falhar, o rodapé só fica sem a data
+
+    buscarContagem()
+      .then((dados) => setVisitantes(dados.total))
+      .catch(() => {}) // idem: sem a API, o rodapé só fica sem o contador
   }, [])
 
   // link claro sobre o verde escuro; o foco fica amarelo, porque o azul some aqui
@@ -172,6 +180,14 @@ function Rodape() {
               <strong className="text-white">
                 {formatarDiaMes(atualizadoEm)}
               </strong>
+            </li>
+          )}
+          {visitantes !== null && (
+            <li className="whitespace-nowrap">
+              <strong className="text-white">
+                {visitantes.toLocaleString('pt-BR')}
+              </strong>{' '}
+              {visitantes === 1 ? 'visitante' : 'visitantes'}
             </li>
           )}
           <li className="whitespace-nowrap">
