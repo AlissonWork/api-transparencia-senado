@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { buscarSenadores, type SenadorDaLista } from '../api'
-import { ANO } from '../config'
+import {
+  buscarAnoMaisRecente,
+  buscarSenadores,
+  type SenadorDaLista,
+} from '../api'
 import { formatarReais, semAcento } from '../formatar'
 import { FotoSenador, SeloSituacao } from '../components/Senador'
 import { AvisoCarregando, AvisoErro } from '../components/Aviso'
@@ -9,11 +12,12 @@ import { AvisoCarregando, AvisoErro } from '../components/Aviso'
 // A posição no ranking geral, calculada uma vez quando os dados chegam
 type SenadorComPosicao = SenadorDaLista & { posicao: number }
 
-// A página está sempre em UM destes três estados
+// A página está sempre em UM destes três estados.
+// O ano só existe quando está pronto: ele chega junto com a lista.
 type Estado =
   | { tipo: 'carregando' }
   | { tipo: 'erro' }
-  | { tipo: 'pronto'; senadores: SenadorComPosicao[] }
+  | { tipo: 'pronto'; ano: number; senadores: SenadorComPosicao[] }
 
 export function PaginaSenadores() {
   const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' })
@@ -24,12 +28,19 @@ export function PaginaSenadores() {
     // Se a página sair da tela antes de a resposta chegar, ignoramos a resposta
     let cancelado = false
 
-    buscarSenadores(ANO)
-      .then((lista) => {
+    // Duas buscas EM SEQUÊNCIA: a lista precisa do ano que a primeira devolve
+    async function carregar() {
+      const ano = await buscarAnoMaisRecente()
+      const lista = await buscarSenadores(ano)
+      return { ano, lista }
+    }
+
+    carregar()
+      .then(({ ano, lista }) => {
         if (cancelado) return
         // A API já manda do maior para o menor gasto: a posição é o lugar na lista
         const comPosicao = lista.map((s, i) => ({ ...s, posicao: i + 1 }))
-        setEstado({ tipo: 'pronto', senadores: comPosicao })
+        setEstado({ tipo: 'pronto', ano, senadores: comPosicao })
       })
       .catch(() => {
         if (!cancelado) setEstado({ tipo: 'erro' })
@@ -53,7 +64,8 @@ export function PaginaSenadores() {
 
       <div>
         <h1 className="text-3xl font-bold text-pri-escura">
-          Quanto cada senador gastou da cota parlamentar em {ANO}
+          Quanto cada senador gastou da cota parlamentar
+          {estado.tipo === 'pronto' && ` em ${estado.ano}`}
         </h1>
         <p className="mt-1 max-w-3xl text-suave">
           A cota é um valor por mês que o Senado devolve ao senador por despesas

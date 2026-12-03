@@ -95,6 +95,14 @@ export function buscarAtualizacao() {
   return pedir<Atualizacao>('/sincronizacao')
 }
 
+// GET /anos: o mais recente com dados é o que o portal mostra.
+// Banco vazio (antes do primeiro sync): cai no ano de hoje, só para a
+// página ter um título; a lista vem vazia de qualquer jeito.
+export async function buscarAnoMaisRecente(): Promise<number> {
+  const dados = await pedir<{ anos: number[] }>('/anos')
+  return dados?.anos[0] ?? new Date().getFullYear()
+}
+
 // Tudo que a comparação precisa de UM senador
 export type DadosComparacao = {
   perfil: PerfilSenador

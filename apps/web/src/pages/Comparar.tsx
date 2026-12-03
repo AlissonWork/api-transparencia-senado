@@ -1,12 +1,12 @@
 import { useEffect, useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
+  buscarAnoMaisRecente,
   buscarParaComparar,
   buscarSenadores,
   type DadosComparacao,
   type SenadorDaLista,
 } from '../api'
-import { ANO } from '../config'
 import {
   juntarCategorias,
   juntarMeses,
@@ -26,7 +26,7 @@ import {
 type EstadoLista =
   | { tipo: 'carregando' }
   | { tipo: 'erro' }
-  | { tipo: 'pronto'; senadores: SenadorDaLista[] }
+  | { tipo: 'pronto'; ano: number; senadores: SenadorDaLista[] }
 
 export function PaginaComparar() {
   const [params, setParams] = useSearchParams()
@@ -38,10 +38,22 @@ export function PaginaComparar() {
 
   useEffect(() => {
     let cancelado = false
-    buscarSenadores(ANO)
-      .then((senadores) => {
+
+    // Primeiro o ano, depois a lista daquele ano (uma depende da outra)
+    async function carregar() {
+      const ano = await buscarAnoMaisRecente()
+      const senadores = await buscarSenadores(ano)
+      return { ano, senadores }
+    }
+
+    carregar()
+      .then(({ ano, senadores }) => {
         if (!cancelado) {
-          setLista({ tipo: 'pronto', senadores: ordenarPorNome(senadores) })
+          setLista({
+            tipo: 'pronto',
+            ano,
+            senadores: ordenarPorNome(senadores),
+          })
         }
       })
       .catch(() => {
@@ -80,28 +92,30 @@ export function PaginaComparar() {
       )}
 
       {lista.tipo === 'pronto' && (
-        <div className="grid gap-3 border border-linha bg-faixa p-3 sm:grid-cols-2">
-          <SeletorSenador
-            rotulo="Senador A"
-            senadores={lista.senadores}
-            valor={a}
-            outro={b}
-            onEscolher={(c) => escolher('a', c)}
-          />
-          <SeletorSenador
-            rotulo="Senador B"
-            senadores={lista.senadores}
-            valor={b}
-            outro={a}
-            onEscolher={(c) => escolher('b', c)}
-          />
-        </div>
-      )}
+        <>
+          <div className="grid gap-3 border border-linha bg-faixa p-3 sm:grid-cols-2">
+            <SeletorSenador
+              rotulo="Senador A"
+              senadores={lista.senadores}
+              valor={a}
+              outro={b}
+              onEscolher={(c) => escolher('a', c)}
+            />
+            <SeletorSenador
+              rotulo="Senador B"
+              senadores={lista.senadores}
+              valor={b}
+              outro={a}
+              onEscolher={(c) => escolher('b', c)}
+            />
+          </div>
 
-      {a && b ? (
-        <CarregarComparacao key={`${a}-${b}`} a={a} b={b} />
-      ) : (
-        <p className="text-suave">Escolha dois senadores para comparar.</p>
+          {a && b ? (
+            <CarregarComparacao key={`${a}-${b}`} a={a} b={b} ano={lista.ano} />
+          ) : (
+            <p className="text-suave">Escolha dois senadores para comparar.</p>
+          )}
+        </>
       )}
     </div>
   )
@@ -115,13 +129,21 @@ type EstadoComparacao =
   | { tipo: 'naoEncontrado' }
   | { tipo: 'pronto'; dadosA: DadosComparacao; dadosB: DadosComparacao }
 
-function CarregarComparacao({ a, b }: { a: number; b: number }) {
+function CarregarComparacao({
+  a,
+  b,
+  ano,
+}: {
+  a: number
+  b: number
+  ano: number
+}) {
   const [estado, setEstado] = useState<EstadoComparacao>({ tipo: 'carregando' })
   const [tentativa, setTentativa] = useState(0)
 
   useEffect(() => {
     let cancelado = false
-    Promise.all([buscarParaComparar(a, ANO), buscarParaComparar(b, ANO)])
+    Promise.all([buscarParaComparar(a, ano), buscarParaComparar(b, ano)])
       .then(([dadosA, dadosB]) => {
         if (cancelado) return
         setEstado(
@@ -136,7 +158,7 @@ function CarregarComparacao({ a, b }: { a: number; b: number }) {
     return () => {
       cancelado = true
     }
-  }, [a, b, tentativa])
+  }, [a, b, ano, tentativa])
 
   if (estado.tipo === 'carregando')
     return <AvisoCarregando texto="Carregando a comparação..." />
@@ -192,7 +214,7 @@ function CarregarComparacao({ a, b }: { a: number; b: number }) {
         <Cartao dados={dadosB} />
       </div>
       <TabelaComparar
-        titulo={`Resumo de ${ANO}`}
+        titulo={`Resumo de ${ano}`}
         nomeA={nomeA}
         nomeB={nomeB}
         linhas={resumo}
