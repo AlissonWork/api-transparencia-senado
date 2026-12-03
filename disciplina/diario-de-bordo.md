@@ -425,7 +425,7 @@ LinkedIn.
 
 ### Semana de 04/12
 
-**Quem trabalhou e quanto:** Alisson — __h (__h em 30/11; __h em 03/12)
+**Quem trabalhou e quanto:** Alisson — 4h (1h em 30/11; 3h em 03/12)
 
 **O que foi feito:**
 
@@ -439,8 +439,7 @@ LinkedIn.
 - 03/12: cache HTTP nas respostas da API (a CDN da Vercel guarda por 1 hora, já que os dados mudam
   uma vez por dia) e contador de acessos no portal (`GET /acessos`: visitas no total, no mês e
   visitantes únicos, por origem, sem guardar IP). No celular, a barra de acessibilidade some
-  (PR #51 e seguinte).
-- 03/12: roteiro da socialização e autoavaliação preenchidos.
+  (PRs #51 e #52).
 
 **Aprendizado:** como o cabeçalho `Cache-Control` divide o trabalho entre o navegador (`max-age`)
 e a CDN (`s-maxage`), por que uma resposta de erro não pode ir para o cache, e que `Vary: Origin`
@@ -452,15 +451,14 @@ a aba, serve para contar visitas).
 parado; foi trocada para contar visitas e visitantes únicos. A migração do banco de produção falhou
 duas vezes por erro de comando no terminal (variável em linha separada), resolvido no mesmo dia.
 
-**Contato com o público:** divulgação do link do portal no LinkedIn, com `?origem=linkedin` para
-contar quem veio de lá. Resultado: __ visitas e __ visitantes únicos até __/12 (a preencher com
-`GET /acessos`).
+**Contato com o público:** nenhum contato direto nesta semana. O contador entrou no ar para medir
+as visitas que chegarem pela divulgação do link no LinkedIn, com `?origem=linkedin` no endereço.
 
-**Evidência coletada:** print de `https://api-transparencia-senado.vercel.app/acessos`, a salvar em
-`disciplina/evidencias/2026-12-04-acessos.png`, e uma linha de contagem no `evidencias.csv`.
+**Evidência coletada:** nenhuma nova nesta semana. A contagem passa a ser consultada em
+<https://api-transparencia-senado.vercel.app/acessos>.
 
-**Próxima semana:** encerramento em 11/12 (devolutiva das notas). O portal e o sync diário
-continuam no ar depois da disciplina.
+**Próxima semana:** socialização e autoavaliação em 04/12, e encerramento em 11/12. O portal e o
+sync diário continuam no ar depois da disciplina.
 
 ---
 
