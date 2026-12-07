@@ -59,11 +59,11 @@ este ano?"_, é preciso baixar, filtrar e somar tudo isso por conta própria.
 Este projeto faz essa soma e entrega a resposta pronta: por uma **API aberta** (sem cadastro nem
 chave) e por um **portal** que qualquer pessoa consegue usar.
 
-### Em números (dados de 2026, sync de 26/11)
+### Em números (dados de 2026, sync de 06/12)
 
 | 🧾 Notas fiscais |       👤 Senadores       | 💰 Linhas de salário | 🔌 Rotas | ✅ Testes |
 | :--------------: | :----------------------: | :------------------: | :------: | :-------: |
-|    **17.388**    | **92** (81 em exercício) |       **902**        |  **6**   |  **104**   |
+|    **17.913**    | **91** (81 em exercício) |      **1.070**       |  **9**   |  **109**  |
 
 ## 🏗️ Arquitetura
 
@@ -148,8 +148,8 @@ flowchart LR
     U -- "fetch (JSON, com CORS)" --> FN["🔌 API<br/>Vercel Function (Fastify)<br/>api-transparencia-senado.vercel.app"]
     FN -- "porta 6543<br/>(pooler, modo transação)" --> POOL["🔀 Supavisor<br/>pooler do Supabase"]
     POOL --> DB[("🐘 PostgreSQL<br/>Supabase · São Paulo")]
-    PC["💻 sync<br/>roda no PC do mantenedor"] -- "porta 5432<br/>(modo sessão)" --> DB
-    SEN["🏛️ APIs do Senado"] --> PC
+    GHA["⚙️ sync<br/>GitHub Actions, todo dia"] -- "porta 5432<br/>(modo sessão)" --> DB
+    SEN["🏛️ APIs do Senado"] --> GHA
 ```
 
 | Peça       | Onde roda                                   | Como                                                                                                   |
@@ -157,7 +157,7 @@ flowchart LR
 | **portal** | Vercel, como site estático na CDN           | o `vite build` gera arquivos prontos, servidos do servidor mais perto de quem acessa                   |
 | **API**    | Vercel, como função _serverless_            | o mesmo Fastify de sempre; a Vercel liga uma instância quando chega requisição e desliga quando não há |
 | **banco**  | Supabase (PostgreSQL gerenciado, sa-east-1) | a API entra pelo _pooler_ (porta 6543), que reaproveita poucas conexões entre muitas funções           |
-| **sync**   | PC do mantenedor, por enquanto à mão        | roda fora da Vercel, porque a coleta passa do tempo máximo de uma função; a automação diária é o próximo passo |
+| **sync**   | GitHub Actions, uma vez por dia             | agendado para as 03:00 (Fortaleza) em [`sync-diario.yml`](.github/workflows/sync-diario.yml), com botão para rodar na mão; fica fora da Vercel porque a coleta passa do tempo máximo de uma função |
 
 ### Por que a Vercel
 
@@ -178,8 +178,21 @@ comum, um container) sem mudar as rotas.
 
 **E a escalabilidade?** O portal é estático, então aguenta muito acesso sem custo extra. A API é só
 leitura e escala sozinha, abrindo mais instâncias conforme a demanda. O gargalo seria o número de
-conexões com o banco, e é isso que o _pooler_ resolve. Como os dados mudam uma vez por dia, o
-próximo passo é guardar as respostas em cache na CDN (veja o [Roadmap](#-roadmap)).
+conexões com o banco, e é isso que o _pooler_ resolve. E, como os dados mudam uma vez por dia, as
+respostas de leitura já saem com cache (veja abaixo), então a maior parte das visitas nem chega ao banco.
+
+### Cache HTTP
+
+Toda resposta `GET` que deu certo sai com o cabeçalho
+`Cache-Control: public, max-age=300, s-maxage=3600, stale-while-revalidate=86400`
+([`apps/api/src/cache.ts`](apps/api/src/cache.ts)):
+
+- o **navegador** guarda a resposta por 5 minutos;
+- a **CDN da Vercel** guarda por 1 hora, e nesse tempo a função da API nem é chamada;
+- passada a hora, a CDN ainda entrega a cópia antiga na hora e busca uma nova por trás, por até 1 dia.
+
+Ficam fora do cache (`no-store`) os erros, que ficariam "presos" depois de resolvidos, e as rotas que
+precisam do valor de agora: `/health`, `/docs` e `/acessos`.
 
 ### CI e CD
 
@@ -190,8 +203,12 @@ próximo passo é guardar as respostas em cache na CDN (veja o [Roadmap](#-roadm
   push na `main` publica em produção, e cada PR ganha um endereço de prévia próprio, para conferir
   antes do merge. Como a `main` é protegida e só recebe PR com CI verde, o que chega em produção já
   passou nos testes.
-- **Fora do automático:** as migrations de produção (`prisma migrate deploy`) e o sync são rodados
-  à mão, do PC do mantenedor, pela porta 5432 do Supabase.
+- **Sync diário, no GitHub Actions:** todo dia o
+  [`sync-diario.yml`](.github/workflows/sync-diario.yml) busca os dados do Senado e grava no
+  Supabase pela porta 5432 (a URL fica no _secret_ `SUPABASE_DATABASE_URL`). Dois syncs nunca rodam
+  ao mesmo tempo, e o ano é descoberto sozinho: o portal pergunta à rota `/anos` qual é o mais recente.
+- **Fora do automático:** só as migrations de produção (`prisma migrate deploy`), rodadas à mão
+  pela porta 5432 do Supabase.
 
 ### Variáveis de ambiente em produção
 
@@ -205,7 +222,7 @@ próximo passo é guardar as respostas em cache na CDN (veja o [Roadmap](#-roadm
 ## 🔌 Rotas da API
 
 Base pública: `https://api-transparencia-senado.vercel.app` (local: `http://localhost:3333`). Sem
-cadastro, sem chave, só `GET`.
+cadastro, sem chave. Só a rota do contador de visitas aceita `POST`.
 
 | Método | Rota                                   | O que responde                                                     |
 | :----- | :------------------------------------- | :----------------------------------------------------------------- |
@@ -215,6 +232,9 @@ cadastro, sem chave, só `GET`.
 | `GET`  | `/senadores/{codigo}/gastos?ano=`      | total gasto no ano, por tipo de gasto e mês a mês                  |
 | `GET`  | `/senadores/{codigo}/remuneracao?ano=` | salário mês a mês e o total líquido do ano                         |
 | `GET`  | `/sincronizacao`                       | data e hora da última atualização dos dados                        |
+| `GET`  | `/anos`                                | anos que têm despesas no banco (o portal abre no mais recente)     |
+| `POST` | `/acessos`                             | registra uma visita ao portal (só a origem e a data)               |
+| `GET`  | `/acessos`                             | quantas visitas o portal teve: total, no mês, visitantes únicos e por origem |
 
 ```bash
 curl "https://api-transparencia-senado.vercel.app/senadores?ano=2026&uf=CE"
@@ -446,10 +466,13 @@ Em desenvolvimento, nenhuma precisa ser alterada.
   - [x] gastos da cota mês a mês no perfil
   - [x] comparação de dois senadores lado a lado
   - [x] data da última atualização no rodapé e selo de suplente em exercício
+- [x] **Depois da v1.0.0 (03/12/2026)**: no ar sem depender do PC
+  - [x] sync automático diário no GitHub Actions, sem o ano fixo no código (rota `/anos`)
+  - [x] cache HTTP nas respostas da API, na CDN da Vercel
+  - [x] contador de visitas do portal (rota `/acessos`), sem cookie e sem dado pessoal
 - [ ] **Próximos passos**
-  - [ ] cache HTTP nas respostas da API (os dados mudam uma vez por dia)
   - [ ] erro 500 sem detalhes internos em produção
-  - [ ] sync automático diário, sem o ano fixo no código
+  - [ ] limite de requisições no `POST /acessos`
   - [ ] cota disponível por estado ("usou X% do limite")
   - [ ] mapa do Brasil com o gasto por estado
   - [ ] pacote `@ts/db` compilado para JavaScript
