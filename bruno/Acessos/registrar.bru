@@ -1,0 +1,30 @@
+meta {
+  name: Registrar visita (só local)
+  type: http
+  seq: 2
+}
+
+post {
+  url: http://localhost:3333/acessos
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "origem": "direto",
+    "primeiraVisita": false
+  }
+}
+
+docs {
+  Registra uma visita e responde 204, sem corpo.
+  O endereço é fixo na API local, e não {{baseUrl}}, para que rodar a coleção
+  no ambiente producao não some visitas falsas ao contador do portal.
+}
+
+tests {
+  test("responde 204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

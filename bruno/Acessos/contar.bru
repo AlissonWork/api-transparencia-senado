@@ -1,0 +1,23 @@
+meta {
+  name: Contar visitas
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/acessos
+  body: none
+  auth: none
+}
+
+docs {
+  Quantas visitas o portal teve: total, no mês, visitantes únicos e por origem.
+}
+
+tests {
+  test("responde 200 com os totais", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().total).to.be.a("number");
+    expect(res.getBody()).to.have.property("porOrigem");
+  });
+}
