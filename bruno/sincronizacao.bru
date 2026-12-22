@@ -1,0 +1,22 @@
+meta {
+  name: Última atualização dos dados
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/sincronizacao
+  body: none
+  auth: none
+}
+
+docs {
+  Data e hora do último sync que deu certo.
+}
+
+tests {
+  test("responde 200 com a data", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.have.property("atualizadoEm");
+  });
+}

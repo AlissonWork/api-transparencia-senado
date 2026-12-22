@@ -24,7 +24,7 @@ https://api-transparencia-senado.vercel.app. Socialização em 04/12/2026; a dis
 | Monorepo | pnpm workspaces |
 | CI | GitHub Actions |
 | Hospedagem | Vercel (portal na CDN e API serverless, com cache HTTP) + Supabase |
-| Sync | GitHub Actions, todo dia às 03:00 de Fortaleza (`.github/workflows/sync-diario.yml`) |
+| Sync | GitHub Actions, uma vez por dia, em horário aproximado (`.github/workflows/sync-diario.yml`) |
 
 ## Estrutura
 

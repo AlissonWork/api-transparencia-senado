@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/AlissonWork/api-transparencia-senado/actions/workflows/ci.yml"><img src="https://github.com/AlissonWork/api-transparencia-senado/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/vers%C3%A3o-v1.0.0-0a6b35" alt="versão v1.0.0">
-  <img src="https://img.shields.io/badge/testes-104-0a6b35" alt="104 testes">
+  <img src="https://img.shields.io/badge/testes-115-0a6b35" alt="115 testes">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-12357a" alt="Licença MIT">
 </p>
 
@@ -63,7 +63,7 @@ chave) e por um **portal** que qualquer pessoa consegue usar.
 
 | 🧾 Notas fiscais |       👤 Senadores       | 💰 Linhas de salário | 🔌 Rotas | ✅ Testes |
 | :--------------: | :----------------------: | :------------------: | :------: | :-------: |
-|    **17.913**    | **91** (81 em exercício) |      **1.070**       |  **9**   |  **109**  |
+|    **17.913**    | **91** (81 em exercício) |      **1.070**       |  **9**   |  **115**  |
 
 ## 🏗️ Arquitetura
 
@@ -157,7 +157,7 @@ flowchart LR
 | **portal** | Vercel, como site estático na CDN           | o `vite build` gera arquivos prontos, servidos do servidor mais perto de quem acessa                   |
 | **API**    | Vercel, como função _serverless_            | o mesmo Fastify de sempre; a Vercel liga uma instância quando chega requisição e desliga quando não há |
 | **banco**  | Supabase (PostgreSQL gerenciado, sa-east-1) | a API entra pelo _pooler_ (porta 6543), que reaproveita poucas conexões entre muitas funções           |
-| **sync**   | GitHub Actions, uma vez por dia             | agendado para as 03:00 (Fortaleza) em [`sync-diario.yml`](.github/workflows/sync-diario.yml), com botão para rodar na mão; fica fora da Vercel porque a coleta passa do tempo máximo de uma função |
+| **sync**   | GitHub Actions, uma vez por dia             | agendado em [`sync-diario.yml`](.github/workflows/sync-diario.yml), em horário aproximado (o GitHub costuma atrasar a execução em algumas horas), com botão para rodar na mão; fica fora da Vercel porque a coleta passa do tempo máximo de uma função |
 
 ### Por que a Vercel
 
@@ -275,8 +275,11 @@ bruno/
 ├── environments/local.bru      baseUrl, ano, codigo, uf (API na sua máquina)
 ├── environments/producao.bru   as mesmas variáveis, apontando para a API publicada
 ├── health.bru
+├── anos.bru                    anos com despesas no banco
+├── sincronizacao.bru           data da última atualização
 ├── Senadores/                  lista, lista por estado, perfil, gastos, salário
-└── Erros/                      404 senador inexistente · 400 sem ano · 400 código com letras
+├── Acessos/                    contar visitas · registrar visita (só na API local)
+└── Erros/                      404 senador inexistente · 400 sem ano, código com letras, origem inválida
 ```
 
 No Bruno: **Open Collection** → pasta `bruno` → ambiente **producao** ou **local** (canto superior
@@ -486,7 +489,7 @@ Contribuições são bem-vindas.
 3. Abra um Pull Request para a `main`. A CI (GitHub Actions) instala tudo do zero, aplica as
    migrations num Postgres temporário, compila e roda os testes; ela precisa passar.
 
-Um guia detalhado (`CONTRIBUTING.md`) será adicionado junto com o ambiente de desenvolvimento.
+O passo a passo, do clone ao Pull Request, está no [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## 🎓 Disciplina
 
